@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Андалусия — Найди 13 отличий</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-top: #2a1d17;
+      --bg-bot: #16100d;
+      --cream: #fffdf8;
+      --ink: #2b2118;
+      --muted: #6b5848;
+      --accent: #d96b18;
+      --accent-dark: #b8530b;
+      --gold: #f0b429;
+      --found: #2e8b57;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      height: 100%;
+      min-height: 100dvh;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 50% -10%, rgba(240, 180, 41, 0.22), transparent 55%),
+        linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bot) 100%);
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+
+    /* Контейнер игровой области со строгой центровкой */
+    .viewport {
+      position: relative;
+      width: 100%;
+      flex: 1 1 0%;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border-radius: 18px;
+      background: rgba(0, 0, 0, 0.22);
+      border: 1px solid rgba(240, 180, 41, 0.16);
+      box-shadow: inset 0 0 50px rgba(0, 0, 0, 0.4);
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    .transform-box {
+      position: relative;
+      transform-origin: center center;
+      will-change: transform;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      max-width: 100%;
+      max-height: 100%;
+    }
+
+    .stage {
+      position: relative;
+      opacity: 0;
+      transition: opacity 0.24s ease;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      max-width: 96vw;
+      max-height: 100%;
+    }
+
+    .stage.ready {
+      opacity: 1;
+    }
+
+    .stage img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      max-width: 96vw;
+      max-height: 100%;
+      object-fit: contain;
+      user-select: none;
+      -webkit-user-drag: none;
+      pointer-events: none;
+    }
+
+    .zones-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .zone-btn {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      border-radius: 9999px;
+      border: 2.5px solid transparent;
+      background: transparent;
+      padding: 0;
+      pointer-events: auto;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: box-shadow 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .zone-btn.found {
+      border-color: var(--found);
+      background: rgba(46, 139, 87, 0.2);
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.88), 0 0 12px rgba(46, 139, 87, 0.55);
+    }
+
+    .zone-btn.hint {
+      border-color: var(--gold);
+      background: rgba(240, 180, 41, 0.28);
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.82), 0 0 18px rgba(240, 180, 41, 0.85);
+      animation: hintPulse 0.85s ease-in-out infinite alternate;
+    }
+
+    @keyframes hintPulse {
+      from { transform: translate(-50%, -50%) scale(0.92); }
+      to   { transform: translate(-50%, -50%) scale(1.24); }
+    }
+
+    .miss-ripple {
+      position: absolute;
+      width: 26px;
+      height: 26px;
+      border-radius: 9999px;
+      border: 2px solid #ef4444;
+      background: rgba(239, 68, 68, 0.18);
+      transform: translate(-50%, -50%) scale(0.4);
+      pointer-events: none;
+      animation: missAnim 0.4s ease-out forwards;
+      z-index: 25;
+    }
+
+    @keyframes missAnim {
+      0%   { transform: translate(-50%, -50%) scale(0.4); opacity: 1; }
+      100% { transform: translate(-50%, -50%) scale(1.45); opacity: 0; }
+    }
+
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 90;
+    }
+  </style>
+</head>
+<body class="flex flex-col min-h-dvh h-dvh">
+  <canvas id="confetti-canvas"></canvas>
+
+  <div class="w-full max-w-[1440px] mx-auto flex-1 min-h-0 flex flex-col gap-2.5 p-2.5 sm:p-4">
+    <!-- Верхняя панель HUD -->
+    <header class="shrink-0 bg-[#fffaf0]/95 backdrop-blur border border-amber-300/60 rounded-2xl px-4 py-3 shadow-xl flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-[220px]">
+        <h1 class="text-base sm:text-lg font-extrabold text-[#2b2118] leading-tight">
+          Добро пожаловать в Андалусию!
+        </h1>
+        <p class="text-xs sm:text-sm text-[#6b5848] mt-0.5 leading-snug">
+          Найди 13 отличий, сравни две картинки и нажимай на отличия в правой картинке.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+        <div class="text-sm sm:text-base font-extrabold text-[#2b2118] mr-1">
+          Найдено: <span id="foundCount" class="text-[#d96b18]">0</span> / 13
+        </div>
+        <button id="hintBtn" type="button" class="px-3.5 py-2 rounded-xl bg-[#f0b429] hover:bg-amber-500 text-stone-950 text-xs sm:text-sm font-bold shadow cursor-pointer transition-colors">
+          Подсказка
+        </button>
+        <button id="resetBtn" type="button" class="px-3.5 py-2 rounded-xl bg-[#ece1cf] hover:bg-[#e1d2b9] text-[#2b2118] text-xs sm:text-sm font-semibold cursor-pointer transition-colors">
+          Сбросить
+        </button>
+      </div>
+    </header>
+
+    <!-- Игровая сцена со строгим центрированием -->
+    <main id="viewport" class="viewport">
+      <div id="transformBox" class="transform-box">
+        <div id="stage" class="stage">
+          <img id="sceneImg" src="./andalusia-13.png" alt="Андалусия — Найди 13 отличий" decoding="async" />
+          <div id="zonesLayer" class="zones-layer"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Модальное окно победы -->
+  <div id="winModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+    <div class="w-full max-w-md bg-[#fffdf8] border-[3px] border-[#f0b429] rounded-3xl p-6 sm:p-7 text-center shadow-2xl">
+      <div class="text-4xl sm:text-5xl mb-2 leading-none">🍊 🎉</div>
+      <h2 id="winTitle" style="font-family: 'Playfair Display', serif;" class="text-2xl sm:text-3xl font-bold text-[#2b2118]">
+        ¡Olé! Все 13 найдены!
+      </h2>
+      <p class="text-sm sm:text-base text-[#6b5848] mt-1.5 mb-4">
+        Вы блестяще исследовали андалузский дворик!
+      </p>
+
+      <div class="text-left bg-[#f9f2e6] border-l-4 border-[#d96b18] rounded-xl p-4 mb-5 text-xs sm:text-sm leading-relaxed text-[#3a2d22]">
+        <div class="font-extrabold text-[#b8530b] mb-1">Интересный факт об Андалусии:</div>
+        На улицах Севильи растёт больше 40 тысяч апельсиновых деревьев, но их плоды — <em>naranjas amargas</em> — слишком горькие, чтобы есть их свежими. Зато из них варят знаменитый севильский мармелад! А плитку <em>азулежу</em> привезли сюда ещё мавры для прохлады и красоты стен.
+      </div>
+
+      <button id="playAgainBtn" type="button" class="w-full py-3 rounded-xl bg-[#d96b18] hover:bg-[#b8530b] text-white font-bold text-sm sm:text-base shadow cursor-pointer transition-colors">
+        Сыграть ещё раз
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /** Точные 13 откалиброванных координат на правой картинке (в %) */
+    const DIFFERENCES = [
+      { id: 1,  x: 79.1, y: 73.4, r: 2.6 },
+      { id: 2,  x: 88.1, y: 63.5, r: 2.6 },
+      { id: 3,  x: 93.9, y: 21.9, r: 2.6 },
+      { id: 4,  x: 60.3, y: 44.8, r: 2.0 },
+      { id: 5,  x: 67.1, y: 67.0, r: 2.6 },
+      { id: 6,  x: 65.9, y: 27.0, r: 2.4 },
+      { id: 7,  x: 55.9, y: 61.9, r: 2.4 },
+      { id: 8,  x: 84.0, y: 84.7, r: 2.8 },
+      { id: 9,  x: 77.9, y: 47.3, r: 1.8 },
+      { id: 10, x: 91.0, y: 31.1, r: 1.7 },
+      { id: 11, x: 84.7, y: 36.1, r: 1.7 },
+      { id: 12, x: 84.3, y: 46.9, r: 1.6 },
+      { id: 13, x: 74.4, y: 84.0, r: 2.6 }
+    ];
+
+    const found = new Set();
+    let hintedId = null;
+
+    // Состояние масштаба и сдвига
+    let scale = 1;
+    let panX = 0;
+    let panY = 0;
+    const MIN_SCALE = 1;
+    const MAX_SCALE = 4;
+
+    // Жесты
+    let isPinching = false;
+    let pinchStartDist = 0;
+    let pinchStartScale = 1;
+    let isPanning = false;
+    let panStartX = 0;
+    let panStartY = 0;
+    let touchMoved = false;
+    let lastTapTime = 0;
+
+    // DOM-элементы
+    const viewport = document.getElementById('viewport');
+    const transformBox = document.getElementById('transformBox');
+    const stage = document.getElementById('stage');
+    const img = document.getElementById('sceneImg');
+    const zonesLayer = document.getElementById('zonesLayer');
+    const foundCountEl = document.getElementById('foundCount');
+    const winModal = document.getElementById('winModal');
+
+    function clampPan() {
+      if (scale <= 1.01) {
+        panX = 0;
+        panY = 0;
+        return;
+      }
+      const vw = viewport.clientWidth;
+      const vh = viewport.clientHeight;
+      const maxX = Math.max(0, (stage.offsetWidth * scale - vw) / 2 + 40);
+      const maxY = Math.max(0, (stage.offsetHeight * scale - vh) / 2 + 40);
+      panX = Math.max(-maxX, Math.min(maxX, panX));
+      panY = Math.max(-maxY, Math.min(maxY, panY));
+    }
+
+    function applyTransform() {
+      clampPan();
+      transformBox.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+    }
+
+    function setZoom(nextScale) {
+      scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, Number(nextScale.toFixed(3))));
+      if (scale === 1) {
+        panX = 0;
+        panY = 0;
+      }
+      applyTransform();
+    }
+
+    function getTouchDistance(t1, t2) {
+      return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+    }
+
+    /** Отрисовка компактных круглых зон */
+    function renderZones() {
+      zonesLayer.innerHTML = '';
+      const rect = img.getBoundingClientRect();
+      const minSide = Math.min(rect.width, rect.height) || 500;
+
+      for (const d of DIFFERENCES) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'zone-btn';
+        btn.style.left = `${d.x}%`;
+        btn.style.top = `${d.y}%`;
+
+        const diameter = Math.max(18, Math.min(54, (d.r / 100) * minSide * 2));
+        btn.style.width = `${diameter}px`;
+        btn.style.height = `${diameter}px`;
+
+        if (found.has(d.id)) btn.classList.add('found');
+        if (hintedId === d.id && !found.has(d.id)) btn.classList.add('hint');
+
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (touchMoved || isPinching) return;
+          markFound(d.id);
+        });
+
+        zonesLayer.appendChild(btn);
+      }
+    }
+
+    function markFound(id) {
+      if (found.has(id)) return;
+      found.add(id);
+      if (hintedId === id) hintedId = null;
+      foundCountEl.textContent = String(found.size);
+      renderZones();
+
+      if (found.size === DIFFERENCES.length) {
+        setTimeout(() => {
+          winModal.classList.remove('hidden');
+          launchConfetti();
+        }, 320);
+      }
+    }
+
+    function handleTapAt(clientX, clientY) {
+      const rect = img.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+
+      const xPct = ((clientX - rect.left) / rect.width) * 100;
+      const yPct = ((clientY - rect.top) / rect.height) * 100;
+
+      const hit = DIFFERENCES.find((d) => {
+        if (found.has(d.id)) return false;
+        const dx = xPct - d.x;
+        const dy = (yPct - d.y) * (rect.height / rect.width);
+        return Math.hypot(dx, dy) <= d.r * 1.4;
+      });
+
+      if (hit) {
+        markFound(hit.id);
+      } else {
+        const ripple = document.createElement('div');
+        ripple.className = 'miss-ripple';
+        ripple.style.left = `${xPct}%`;
+        ripple.style.top = `${yPct}%`;
+        zonesLayer.appendChild(ripple);
+        setTimeout(() => ripple.remove(), 420);
+      }
+    }
+
+    // Тач-жесты: pinch двумя пальцами, панорамирование одним при зуме, двойной тап
+    viewport.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        isPinching = true;
+        isPanning = false;
+        touchMoved = true;
+        pinchStartDist = getTouchDistance(e.touches[0], e.touches[1]);
+        pinchStartScale = scale;
+      } else if (e.touches.length === 1) {
+        isPinching = false;
+        touchMoved = false;
+        if (scale > 1) {
+          isPanning = true;
+          panStartX = e.touches[0].clientX - panX;
+          panStartY = e.touches[0].clientY - panY;
+        }
+      }
+    }, { passive: true });
+
+    viewport.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2 && isPinching) {
+        e.preventDefault();
+        const dist = getTouchDistance(e.touches[0], e.touches[1]);
+        if (pinchStartDist > 0) {
+          setZoom(pinchStartScale * (dist / pinchStartDist));
+        }
+        return;
+      }
+      if (e.touches.length === 1 && isPanning && scale > 1) {
+        const nextX = e.touches[0].clientX - panStartX;
+        const nextY = e.touches[0].clientY - panStartY;
+        if (Math.hypot(nextX - panX, nextY - panY) > 6) {
+          touchMoved = true;
+        }
+        panX = nextX;
+        panY = nextY;
+        applyTransform();
+      }
+    }, { passive: false });
+
+    viewport.addEventListener('touchend', (e) => {
+      if (e.touches.length < 2) {
+        isPinching = false;
+      }
+      if (e.touches.length === 0) {
+        isPanning = false;
+        if (!touchMoved && e.changedTouches.length === 1) {
+          const now = Date.now();
+          const delta = now - lastTapTime;
+          if (delta > 0 && delta < 280) {
+            lastTapTime = 0;
+            setZoom(scale > 1.2 ? 1 : 2.2);
+          } else {
+            lastTapTime = now;
+            const t = e.changedTouches[0];
+            handleTapAt(t.clientX, t.clientY);
+          }
+        }
+        setTimeout(() => { touchMoved = false; }, 40);
+      }
+    }, { passive: true });
+
+    // Мышь (десктоп): перетаскивание при зуме + клик
+    let mouseDown = false;
+    viewport.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      mouseDown = true;
+      touchMoved = false;
+      if (scale > 1) {
+        panStartX = e.clientX - panX;
+        panStartY = e.clientY - panY;
+      }
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!mouseDown || scale <= 1) return;
+      const nextX = e.clientX - panStartX;
+      const nextY = e.clientY - panStartY;
+      if (Math.hypot(nextX - panX, nextY - panY) > 4) touchMoved = true;
+      panX = nextX;
+      panY = nextY;
+      applyTransform();
+    });
+
+    window.addEventListener('mouseup', () => {
+      mouseDown = false;
+      setTimeout(() => { touchMoved = false; }, 0);
+    });
+
+    stage.addEventListener('click', (e) => {
+      if (touchMoved || isPinching) return;
+      handleTapAt(e.clientX, e.clientY);
+    });
+
+    viewport.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      setZoom(scale + (e.deltaY < 0 ? 0.25 : -0.25));
+    }, { passive: false });
+
+    // Кнопки HUD и победы
+    document.getElementById('hintBtn').addEventListener('click', () => {
+      const remaining = DIFFERENCES.filter((d) => !found.has(d.id));
+      if (!remaining.length) return;
+      hintedId = remaining[Math.floor(Math.random() * remaining.length)].id;
+      renderZones();
+    });
+
+    function resetGame() {
+      found.clear();
+      hintedId = null;
+      foundCountEl.textContent = '0';
+      winModal.classList.add('hidden');
+      setZoom(1);
+      renderZones();
+    }
+
+    document.getElementById('resetBtn').addEventListener('click', resetGame);
+    document.getElementById('playAgainBtn').addEventListener('click', resetGame);
+
+    /** Ожидание декодирования картинки перед показом сцены */
+    async function prepareImage() {
+      try {
+        if (img.decode) await img.decode();
+      } catch (_) {}
+      const w = img.naturalWidth || 16;
+      const h = img.naturalHeight || 9;
+      stage.style.aspectRatio = `${w} / ${h}`;
+      renderZones();
+      stage.classList.add('ready');
+    }
+
+    window.addEventListener('resize', () => {
+      applyTransform();
+      renderZones();
+    });
+    window.addEventListener('DOMContentLoaded', () => {
+      if (img.complete && img.naturalWidth) {
+        prepareImage();
+      } else {
+        img.addEventListener('load', prepareImage, { once: true });
+      }
+    });
+
+    /** Конфетти при победе */
+    function launchConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const palette = ['#2e8b57', '#f0b429', '#d96b18', '#1b4b7a', '#fffdf8', '#f43f5e'];
+      const particles = Array.from({ length: 120 }, () => ({
+        x: Math.random() * canvas.width,
+        y: -20 - Math.random() * canvas.height * 0.4,
+        w: 6 + Math.random() * 6,
+        h: 9 + Math.random() * 7,
+        color: palette[Math.floor(Math.random() * palette.length)],
+        vy: 2.5 + Math.random() * 4,
+        vx: (Math.random() - 0.5) * 3,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.16,
+      }));
+
+      let tick = 0;
+      function frame() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (const p of particles) {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vrot;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        }
+        tick += 1;
+        if (tick < 180) requestAnimationFrame(frame);
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      requestAnimationFrame(frame);
+    }
+  </script>
+</body>
+</html>
